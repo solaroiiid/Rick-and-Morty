@@ -1,72 +1,81 @@
+const CATEGORIES = [
+  "characters",
+  "episodes",
+  "seasons",
+  "dimensions",
+  "locations",
+  "organizations",
+  "species",
+  "technology",
+  "comics",
+];
+
+const HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+};
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data, null, 2), {
     status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "access-control-allow-origin": "*",
-    },
+    headers: HEADERS,
   });
 }
 
-async function loadIndex(env) {
-  const response = await env.ASSETS.fetch("https://assets.local/wiki-index.json");
-
-  if (!response.ok) {
-    throw new Error("Could not load wiki-index.json.");
-  }
-
-  return await response.json();
+export function onRequestOptions() {
+  return new Response(null, {
+    status: 204,
+    headers: HEADERS,
+  });
 }
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet(context) {
   try {
-    const url = new URL(request.url);
-    const section = (url.searchParams.get("section") || "").trim().toLowerCase();
+    const url = new URL(context.request.url);
 
-    const allowedSections = ["characters", "chapters", "organizations", "seasons"];
+    const category = (
+      url.searchParams.get("category") || ""
+    ).trim().toLowerCase();
 
-    if (section && !allowedSections.includes(section)) {
-      return json(
-        {
-          error: "Invalid section",
-          allowed_sections: allowedSections,
-        },
-        400
-      );
+    if (category && !CATEGORIES.includes(category)) {
+      return json({
+        success: false,
+        error: "Invalid category.",
+        available_categories: CATEGORIES,
+      }, 400);
     }
 
-    const index = await loadIndex(env);
+    const dataPath = category
+      ? `/api-data/categories/${category}.json`
+      : "/api-data/index.json";
 
-    let pages = index.pages || [];
+    const response = await context.env.ASSETS.fetch(
+      new Request(new URL(dataPath, url.origin))
+    );
 
-    if (section) {
-      pages = pages.filter((page) => page.section === section);
+    if (!response.ok) {
+      return json({
+        success: false,
+        error: "Wiki index is unavailable.",
+      }, 503);
     }
 
-    pages = pages
-      .map((page) => ({
-        title: page.title,
-        section: page.section,
-        path: page.path,
-        url_path: page.url_path,
-      }))
-      .sort((a, b) => a.title.localeCompare(b.title));
+    const articles = await response.json();
 
     return json({
-      section: section || null,
-      count: pages.length,
-      pages,
+      success: true,
+      wiki: "Rick and Morty Wiki",
+      category: category || "all",
+      count: articles.length,
+      categories: CATEGORIES,
+      articles: articles,
     });
+
   } catch (error) {
-    return json(
-      {
-        error: error.message || "Unknown error",
-      },
-      500
-    );
+    return json({
+      success: false,
+      error: "Unable to retrieve wiki articles.",
+    }, 500);
   }
 }
-
-export async function onRequestOptions() {
-  return json({ ok: true });
-        }
