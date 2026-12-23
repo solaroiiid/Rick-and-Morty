@@ -1,0 +1,11 @@
+{
+  "name": "rick-and-morty-wiki",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rick and Morty Wiki MCP server",
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.3.1",
+    "zod": "^4.0.0"
+  }
+}
