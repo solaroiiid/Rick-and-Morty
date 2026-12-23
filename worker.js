@@ -1,6 +1,7 @@
 import * as list from "./functions/API/wiki/list.js";
 import * as page from "./functions/API/wiki/page.js";
 import * as search from "./functions/API/wiki/search.js";
+import { handleMcp } from "./mcp.js";
 
 const routes = {
   "/api/wiki/list": list,
@@ -12,6 +13,13 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "");
+
+    // ChatGPT MCP endpoint
+    if (path === "/mcp") {
+      return handleMcp(request, env, ctx);
+    }
+
+    // Existing wiki API
     const handler = routes[path];
 
     if (handler) {
@@ -54,6 +62,7 @@ export default {
       );
     }
 
+    // Existing MkDocs website
     return env.ASSETS.fetch(request);
   },
 };
