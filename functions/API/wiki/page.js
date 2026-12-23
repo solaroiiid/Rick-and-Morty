@@ -1,75 +1,82 @@
+const HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+};
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data, null, 2), {
     status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "access-control-allow-origin": "*",
-    },
+    headers: HEADERS,
   });
 }
 
-async function loadIndex(env) {
-  const response = await env.ASSETS.fetch("https://assets.local/wiki-index.json");
-
-  if (!response.ok) {
-    throw new Error("Could not load wiki-index.json.");
-  }
-
-  return await response.json();
+export function onRequestOptions() {
+  return new Response(null, {
+    status: 204,
+    headers: HEADERS,
+  });
 }
 
-function isSafePath(path) {
-  return (
-    typeof path === "string" &&
-    /^(characters|chapters|organizations|seasons)\/[a-zA-Z0-9._-]+\.md$/.test(path) &&
-    !path.includes("..")
-  );
-}
-
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet(context) {
   try {
-    const url = new URL(request.url);
-    const path = (url.searchParams.get("path") || "").trim();
+    const url = new URL(context.request.url);
 
-    if (!isSafePath(path)) {
-      return json(
-        {
-          error: "Invalid path. Use something like characters/stanford-pines.md",
-        },
-        400
-      );
+    const slug = (
+      url.searchParams.get("slug") || ""
+    ).trim();
+
+    if (!slug) {
+      return json({
+        success: false,
+        error: "Missing slug parameter.",
+        example: "characters/rick-sanchez",
+      }, 400);
     }
 
-    const index = await loadIndex(env);
-    const page = (index.pages || []).find((item) => item.path === path);
+    const validSlug =
+      /^[a-z0-9_-]+(?:\/[a-z0-9_-]+)+$/;
 
-    if (!page) {
-      return json(
-        {
-          error: "Page not found",
-          path,
-        },
-        404
-      );
+    if (!validSlug.test(slug)) {
+      return json({
+        success: false,
+        error: "Invalid article slug.",
+      }, 400);
     }
+
+    const dataPath = `/api-data/pages/${slug}.json`;
+
+    const response = await context.env.ASSETS.fetch(
+      new Request(new URL(dataPath, url.origin))
+    );
+
+    if (response.status === 404) {
+      return json({
+        success: false,
+        error: "Article not found.",
+        slug: slug,
+      }, 404);
+    }
+
+    if (!response.ok) {
+      return json({
+        success: false,
+        error: "Article data is unavailable.",
+      }, 503);
+    }
+
+    const article = await response.json();
 
     return json({
-      title: page.title,
-      section: page.section,
-      path: page.path,
-      url_path: page.url_path,
-      content: page.content,
+      success: true,
+      wiki: "Rick and Morty Wiki",
+      article: article,
     });
-  } catch (error) {
-    return json(
-      {
-        error: error.message || "Unknown error",
-      },
-      500
-    );
-  }
-}
 
-export async function onRequestOptions() {
-  return json({ ok: true });
+  } catch (error) {
+    return json({
+      success: false,
+      error: "Unable to retrieve the article.",
+    }, 500);
+  }
 }
