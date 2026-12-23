@@ -1,6 +1,6 @@
-import * as list from "./functions/api/wiki/list.js";
-import * as page from "./functions/api/wiki/page.js";
-import * as search from "./functions/api/wiki/search.js";
+import * as list from "./functions/API/wiki/list.js";
+import * as page from "./functions/API/wiki/page.js";
+import * as search from "./functions/API/wiki/search.js";
 
 const routes = {
   "/api/wiki/list": list,
