@@ -62,6 +62,8 @@ markdown_extensions:
 copyright: >
   Unofficial fan-made Rick and Morty Wiki.
   Not affiliated with the official rights holders.
+  <br>
+  <a href="/privacy/">Privacy Policy</a>
 
 nav:
   - Home: index.md
