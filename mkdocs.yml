@@ -1,0 +1,64 @@
+site_name: Rick and Morty Wiki
+site_description: An unofficial fan-made encyclopedia dedicated to the Rick and Morty multiverse.
+site_author: solaroiiid
+
+repo_url: https://github.com/solaroiiid/Rick-and-Morty
+repo_name: solaroiiid/Rick-and-Morty
+
+theme:
+  name: material
+  language: en
+
+  icon:
+    logo: material/flask-outline
+    repo: fontawesome/brands/github
+
+  palette:
+    - scheme: slate
+      primary: black
+      accent: light green
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+    - scheme: default
+      primary: green
+      accent: light green
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - toc.follow
+
+plugins:
+  - search
+  - tags
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - footnotes
+  - def_list
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+copyright: >
+  Unofficial fan-made Rick and Morty Wiki.
+  Not affiliated with the official rights holders.
