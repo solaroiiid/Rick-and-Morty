@@ -62,3 +62,24 @@ markdown_extensions:
 copyright: >
   Unofficial fan-made Rick and Morty Wiki.
   Not affiliated with the official rights holders.
+
+nav:
+  - Home: index.md
+  - Characters:
+      - Overview: characters/index.md
+  - Episodes:
+      - Overview: episodes/index.md
+  - Seasons:
+      - Overview: seasons/index.md
+  - Dimensions:
+      - Overview: dimensions/index.md
+  - Locations:
+      - Overview: locations/index.md
+  - Organizations:
+      - Overview: organizations/index.md
+  - Species:
+      - Overview: species/index.md
+  - Technology:
+      - Overview: technology/index.md
+  - Comics:
+      - Overview: comics/index.md
