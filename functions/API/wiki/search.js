@@ -1,131 +1,144 @@
+const CATEGORIES = [
+  "characters",
+  "episodes",
+  "seasons",
+  "dimensions",
+  "locations",
+  "organizations",
+  "species",
+  "technology",
+  "comics",
+];
+
+const HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+};
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data, null, 2), {
     status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "access-control-allow-origin": "*",
-    },
+    headers: HEADERS,
   });
 }
 
-async function loadIndex(env) {
-  const response = await env.ASSETS.fetch("https://assets.local/wiki-index.json");
-
-  if (!response.ok) {
-    throw new Error("Could not load wiki-index.json. Make sure the build generated it.");
-  }
-
-  return await response.json();
+function normalize(value) {
+  return String(value || "").toLowerCase();
 }
 
-function normalize(text) {
-  return String(text || "").toLowerCase();
+export function onRequestOptions() {
+  return new Response(null, {
+    status: 204,
+    headers: HEADERS,
+  });
 }
 
-function escapeRegex(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function makeExcerpt(content, terms) {
-  const clean = String(content || "").replace(/\s+/g, " ").trim();
-
-  if (!clean) return "";
-
-  const lower = clean.toLowerCase();
-  const foundTerm = terms.find((term) => lower.includes(term));
-
-  if (!foundTerm) {
-    return clean.slice(0, 280);
-  }
-
-  const index = lower.indexOf(foundTerm);
-  const start = Math.max(0, index - 120);
-  const end = Math.min(clean.length, index + 220);
-
-  return `${start > 0 ? "..." : ""}${clean.slice(start, end)}${end < clean.length ? "..." : ""}`;
-}
-
-function scorePage(page, terms) {
-  const title = normalize(page.title);
-  const path = normalize(page.path);
-  const content = normalize(page.content);
-
-  let score = 0;
-
-  for (const term of terms) {
-    if (!term) continue;
-
-    if (title.includes(term)) score += 50;
-    if (path.includes(term)) score += 20;
-
-    const matches = content.match(new RegExp(escapeRegex(term), "g"));
-    if (matches) score += Math.min(matches.length, 30);
-  }
-
-  return score;
-}
-
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet(context) {
   try {
-    const url = new URL(request.url);
+    const url = new URL(context.request.url);
 
-    const q = (url.searchParams.get("q") || "").trim();
-    const section = (url.searchParams.get("section") || "").trim().toLowerCase();
-    const limit = Math.min(Number(url.searchParams.get("limit") || 8), 20);
+    const query = (
+      url.searchParams.get("q") || ""
+    ).trim().toLowerCase();
 
-    const index = await loadIndex(env);
+    const category = (
+      url.searchParams.get("category") || ""
+    ).trim().toLowerCase();
 
-    let pages = index.pages || [];
+    const limit = Number(
+      url.searchParams.get("limit") || 20
+    );
 
-    if (section) {
-      pages = pages.filter((page) => page.section === section);
+    if (!query || query.length > 200) {
+      return json({
+        success: false,
+        error: "Query must contain 1-200 characters.",
+        example: "/api/wiki/search?q=portal",
+      }, 400);
     }
 
-    const terms = q
-      .toLowerCase()
-      .split(/\s+/)
-      .map((term) => term.trim())
-      .filter(Boolean);
-
-    let results = pages;
-
-    if (terms.length > 0) {
-      results = pages
-        .map((page) => ({
-          ...page,
-          score: scorePage(page, terms),
-        }))
-        .filter((page) => page.score > 0)
-        .sort((a, b) => b.score - a.score);
-    } else {
-      results = pages.sort((a, b) => a.title.localeCompare(b.title));
+    if (category && !CATEGORIES.includes(category)) {
+      return json({
+        success: false,
+        error: "Invalid category.",
+        available_categories: CATEGORIES,
+      }, 400);
     }
 
-    results = results.slice(0, limit).map((page) => ({
-      title: page.title,
-      section: page.section,
-      path: page.path,
-      url_path: page.url_path,
-      score: page.score || null,
-      excerpt: makeExcerpt(page.content, terms),
-    }));
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return json({
+        success: false,
+        error: "Limit must be an integer between 1 and 100.",
+      }, 400);
+    }
+
+    const response = await context.env.ASSETS.fetch(
+      new Request(
+        new URL("/api-data/search.json", url.origin)
+      )
+    );
+
+    if (!response.ok) {
+      return json({
+        success: false,
+        error: "Search index is unavailable.",
+      }, 503);
+    }
+
+    const articles = await response.json();
+    const terms = query.split(/\s+/);
+
+    const results = articles
+      .filter(article =>
+        !category || article.category === category
+      )
+      .map(article => {
+        const title = normalize(article.title);
+        const description = normalize(article.description);
+        const tags = normalize(
+          (article.tags || []).join(" ")
+        );
+        const content = normalize(article.content);
+
+        let score = 0;
+
+        for (const term of terms) {
+          if (title.includes(term)) score += 10;
+          if (description.includes(term)) score += 5;
+          if (tags.includes(term)) score += 4;
+          if (content.includes(term)) score += 1;
+        }
+
+        if (title === query) score += 20;
+
+        const { content: body, ...metadata } = article;
+
+        return {
+          ...metadata,
+          score,
+        };
+      })
+      .filter(article => article.score > 0)
+      .sort((a, b) =>
+        b.score - a.score ||
+        a.title.localeCompare(b.title)
+      );
 
     return json({
-      query: q,
-      section: section || null,
-      count: results.length,
-      results,
+      success: true,
+      wiki: "Rick and Morty Wiki",
+      query,
+      category: category || "all",
+      total: results.length,
+      count: Math.min(results.length, limit),
+      results: results.slice(0, limit),
     });
-  } catch (error) {
-    return json(
-      {
-        error: error.message || "Unknown error",
-      },
-      500
-    );
-  }
-}
 
-export async function onRequestOptions() {
-  return json({ ok: true });
+  } catch (error) {
+    return json({
+      success: false,
+      error: "Unable to search the wiki.",
+    }, 500);
+  }
 }
