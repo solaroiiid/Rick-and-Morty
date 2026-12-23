@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# MkDocs build output
+site/
+
+# Generated wiki API data
+docs/api-data/
